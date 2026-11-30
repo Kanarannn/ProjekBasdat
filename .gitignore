@@ -1,0 +1,11 @@
+# Agent instruction files
+AGENTS.md
+
+# Agent and coding assistant directories
+.agents/
+.codex/
+.gemini/
+.opencode/
+
+# All Markdown files
+*.md
