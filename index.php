@@ -148,6 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </svg>
             <span class="brand-name">EduSpace</span>
         </a>
+        <nav aria-label="Navigasi akun"><a href="auth/register.php">Daftar mahasiswa</a></nav>
     </header>
 
     <!-- Main Container -->
@@ -229,10 +230,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <button type="submit" class="btn-submit">Masuk</button>
 
-                    <div class="help-section">
-                        <p class="help-text">Mengalami kendala atau lupa kata sandi?</p>
-                        <a href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="btn-contact">Hubungi Admin</a>
-                    </div>
                 </form>
             </section>
 
@@ -248,6 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
+    <footer><p>EduSpace · Portal akademik</p></footer>
 
     <script>
         // Segmented Switcher Role (Siswa / Guru)

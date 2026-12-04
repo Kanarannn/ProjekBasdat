@@ -9,3 +9,8 @@ AGENTS.md
 
 # All Markdown files
 *.md
+
+.env
+.env.*
+!/config/database.local.example.php
+/config/database.local.php
