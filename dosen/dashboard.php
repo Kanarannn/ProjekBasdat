@@ -20,7 +20,7 @@ $logoutToken = (string) $_SESSION['logout_token'];
 require_once __DIR__ . '/../config/koneksi.php';
 
 $userId = (int) $_SESSION['id_user'];
-$profileStmt = mysqli_prepare(2
+$profileStmt = mysqli_prepare(
     $conn,
     'SELECT id_dosen, nama_dosen, jabatan FROM dosen WHERE id_user = ? LIMIT 1'
 );
