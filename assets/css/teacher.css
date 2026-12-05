@@ -1,11 +1,10 @@
 :root {
   color-scheme: light;
   --teacher-blue: #2d55fb;
-  --teacher-blue-soft: #dfe5ff;
   --teacher-navy: #263449;
-  --teacher-heading: #244f91;
-  --teacher-muted: #93a0b5;
-  --teacher-border: #e4e6e9;
+  --teacher-heading: #244b8f;
+  --teacher-muted: #5f6e82;
+  --teacher-border: #e6eff5;
   --teacher-surface: #ffffff;
   --teacher-canvas: #f5f5f5;
   --teacher-font: 'Inter', Arial, sans-serif;
@@ -29,8 +28,25 @@ a {
   color: inherit;
 }
 
+a[href],
+button {
+  cursor: pointer;
+}
+
 .teacher-shell {
   min-height: 100vh;
+}
+
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 .teacher-sidebar {
@@ -38,53 +54,35 @@ a {
   inset: 0 auto 0 0;
   z-index: 2;
   display: flex;
-  width: 248px;
+  width: 250px;
   flex-direction: column;
-  padding: 26px 20px 30px;
-  border-right: 1px solid #e8ebf0;
+  padding: 122px 22px 30px;
+  border-right: 1px solid var(--teacher-border);
   background: var(--teacher-surface);
-}
-
-.teacher-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 8px 68px;
-  color: #223b61;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  text-decoration: none;
-}
-
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  color: var(--teacher-blue);
 }
 
 .teacher-navigation {
   display: grid;
-  gap: 8px;
+  gap: 0;
 }
 
 .navigation-link {
   display: flex;
-  min-height: 42px;
+  min-height: 46px;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
-  border-radius: 9px;
-  color: #8995a8;
-  font-size: 14px;
+  gap: 26px;
+  padding: 0 22px;
+  color: var(--teacher-muted);
+  font-size: 18px;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.navigation-link svg {
-  width: 20px;
-  height: 20px;
+.navigation-link img {
+  display: block;
+  width: 26px;
+  height: 23px;
   flex: 0 0 auto;
 }
 
@@ -93,33 +91,44 @@ a {
   color: var(--teacher-blue);
 }
 
+.navigation-link:active {
+  color: var(--teacher-heading);
+}
+
 .navigation-link.is-active {
-  background: var(--teacher-blue-soft);
-  color: var(--teacher-blue);
+  color: var(--teacher-muted);
+  font-weight: 600;
 }
 
 .teacher-profile {
   display: grid;
   gap: 7px;
+  width: 201px;
   margin-top: auto;
-  padding-top: 15px;
-  border-top: 1px solid #e7e9ed;
+}
+
+.sidebar-divider {
+  display: block;
+  width: 201px;
+  height: 1px;
+  margin-bottom: 5px;
 }
 
 .profile-label {
   justify-self: start;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-radius: 3px;
   background: #e6eaff;
   color: var(--teacher-blue);
   font-size: 9px;
   font-weight: 700;
+  line-height: 12px;
 }
 
 .profile-name {
   overflow: hidden;
   color: var(--teacher-heading);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -127,24 +136,25 @@ a {
 
 .profile-role {
   color: var(--teacher-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .logout-form {
+  width: 201px;
   margin-top: 12px;
 }
 
 .logout-button {
   display: flex;
   width: 100%;
-  min-height: 40px;
+  min-height: 46px;
   align-items: center;
   gap: 12px;
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #78859a;
+  color: var(--teacher-muted);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -161,27 +171,28 @@ a {
 .logout-button:hover,
 .logout-button:focus-visible {
   background: #f3f5fa;
-  color: #a14343;
+  color: #7f1d1d;
 }
 
-.logout-button:focus-visible {
-  outline: 3px solid rgba(45, 85, 251, 0.35);
-  outline-offset: 3px;
+.logout-button:active {
+  background: #e8ebf2;
+  color: #7f1d1d;
 }
 
 .teacher-main {
-  min-height: 100vh;
-  margin-left: 248px;
+  min-height: calc(100vh - 101px);
+  margin-left: 250px;
 }
 
 .teacher-topbar {
-  height: 100px;
+  height: 101px;
+  margin-left: 250px;
   background: var(--teacher-surface);
 }
 
 .page-content {
   width: min(100%, 1360px);
-  padding: 72px 84px 80px;
+  padding: 72px 84px 80px 86px;
 }
 
 .page-heading {
@@ -191,17 +202,17 @@ a {
 .page-heading h1 {
   margin: 0 0 7px;
   color: var(--teacher-heading);
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
-  letter-spacing: -0.7px;
+  letter-spacing: -0.5px;
   line-height: 1.2;
 }
 
 .page-heading p {
-  max-width: 780px;
+  max-width: 964px;
   margin: 0;
   color: var(--teacher-muted);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -217,49 +228,55 @@ a {
   display: flex;
   min-height: 228px;
   flex-direction: column;
-  padding: 34px 36px 16px;
-  border: 1px solid #f0f0f0;
-  border-radius: 13px;
+  padding: 34px 39px 16px 36px;
+  border: 0;
+  border-radius: 14px;
   background: var(--teacher-surface);
-  box-shadow: 0 8px 25px rgba(37, 49, 67, 0.06);
+  box-shadow: 6px 6px 54px rgba(0, 0, 0, 0.05);
 }
 
 .class-credits {
   align-self: flex-end;
-  margin: -4px 0 12px;
-  color: #98a4b7;
-  font-size: 11px;
+  margin: -4px 0 18px;
+  color: var(--teacher-muted);
+  font-size: 12px;
   line-height: 1;
 }
 
 .class-card h2 {
-  margin: 0 0 12px;
-  padding-bottom: 13px;
-  border-bottom: 1px solid #e5e7eb;
+  margin: 0;
   color: var(--teacher-heading);
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.25px;
-  line-height: 1.35;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+}
+
+.class-card-divider {
+  display: block;
+  width: 416px;
+  max-width: 100%;
+  height: 1px;
+  margin: 14px 0 19px;
 }
 
 .class-instructor {
   margin: 0 0 16px;
-  color: #9aa6ba;
-  font-size: 13px;
+  color: var(--teacher-muted);
+  font-size: 16px;
   line-height: 1.4;
 }
 
 .class-action {
   display: flex;
-  min-height: 43px;
+  min-height: 46px;
   align-items: center;
   justify-content: center;
   margin-top: auto;
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--teacher-blue);
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 140ms ease;
@@ -270,10 +287,14 @@ a {
   background: #2348e5;
 }
 
+.class-action:active {
+  background: #1e40af;
+}
+
 .class-action:focus-visible,
 .navigation-link:focus-visible,
-.teacher-brand:focus-visible {
-  outline: 3px solid rgba(45, 85, 251, 0.35);
+.logout-button:focus-visible {
+  outline: 3px solid var(--teacher-blue);
   outline-offset: 3px;
 }
 
@@ -291,6 +312,11 @@ a {
 .notice-error {
   border: 1px solid #f0caca;
   color: #a33a3a;
+}
+
+.notice-loading {
+  margin-bottom: 20px;
+  border: 1px solid var(--teacher-border);
 }
 
 @media (max-width: 1100px) {
@@ -312,29 +338,20 @@ a {
     min-height: 0;
     flex-direction: row;
     align-items: center;
-    gap: 20px;
+    gap: 16px;
     padding: 16px 22px;
     border-right: 0;
-    border-bottom: 1px solid #e8ebf0;
-  }
-
-  .teacher-brand {
-    flex: 0 0 auto;
-    margin: 0;
-    font-size: 17px;
-  }
-
-  .brand-mark {
-    width: 23px;
-    height: 23px;
+    border-bottom: 1px solid var(--teacher-border);
   }
 
   .teacher-navigation {
     flex: 1 1 auto;
+    min-width: 0;
   }
 
   .logout-form {
     flex: 0 0 auto;
+    width: auto;
     margin: 0;
   }
 
@@ -344,9 +361,10 @@ a {
   }
 
   .navigation-link {
-    min-height: 38px;
-    padding: 0 10px;
-    font-size: 13px;
+    min-height: 46px;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 14px;
   }
 
   .teacher-profile {
@@ -354,20 +372,21 @@ a {
   }
 
   .teacher-main {
-    min-height: calc(100vh - 70px);
+    min-height: calc(100vh - 107px);
     margin-left: 0;
   }
 
   .teacher-topbar {
     height: 28px;
+    margin-left: 0;
   }
 
   .page-content {
-    padding: 34px 24px 56px;
+    padding: 34px 24px 56px 24px;
   }
 
   .page-heading h1 {
-    font-size: 25px;
+    font-size: 28px;
   }
 
   .class-grid {
@@ -377,17 +396,24 @@ a {
 
 @media (max-width: 480px) {
   .teacher-sidebar {
-    flex-wrap: wrap;
-    gap: 14px;
-    padding: 14px 16px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .teacher-main {
+    min-height: calc(100vh - 99px);
   }
 
   .teacher-navigation {
-    flex-basis: 100%;
+    flex: 1 1 auto;
+    flex-basis: auto;
   }
 
   .navigation-link {
     width: 100%;
+    gap: 10px;
+    padding: 0 8px;
   }
 
   .page-content {
@@ -397,5 +423,18 @@ a {
   .class-card {
     min-height: 210px;
     padding: 28px 22px 15px;
+  }
+
+  .class-card h2 {
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -5,59 +5,73 @@ require_once __DIR__ . '/../config/auth_check.php';
 require_role(['mahasiswa', 'siswa']);
 require_once __DIR__ . '/../config/koneksi.php';
 
-$studentStmt = mysqli_prepare($conn, 'SELECT nim, nama_mahasiswa FROM mahasiswa WHERE id_user = ? LIMIT 1');
-mysqli_stmt_bind_param($studentStmt, 'i', $_SESSION['id_user']);
-mysqli_stmt_execute($studentStmt);
-$student = mysqli_fetch_assoc(mysqli_stmt_get_result($studentStmt));
-mysqli_stmt_close($studentStmt);
+$student = null;
+$classes = [];
+$availableClasses = [];
+$dataError = false;
 
-if (!$student) {
+try {
+    $studentStmt = mysqli_prepare($conn, 'SELECT nim, nama_mahasiswa FROM mahasiswa WHERE id_user = ? LIMIT 1');
+    mysqli_stmt_bind_param($studentStmt, 'i', $_SESSION['id_user']);
+    mysqli_stmt_execute($studentStmt);
+    $student = mysqli_fetch_assoc(mysqli_stmt_get_result($studentStmt));
+    mysqli_stmt_close($studentStmt);
+
+    if ($student) {
+        $nim = (string) $student['nim'];
+        $classesStmt = mysqli_prepare(
+            $conn,
+            'SELECT k.id_kelas, k.nama_kelas, mk.kode_matkul, mk.nama_matkul, mk.sks,
+                    d.nama_dosen, pk.tanggal_gabung
+             FROM peserta_kelas pk
+             INNER JOIN kelas k ON k.id_kelas = pk.id_kelas
+             INNER JOIN mata_kuliah mk ON mk.kode_matkul = k.kode_matkul
+             INNER JOIN dosen d ON d.id_dosen = k.id_dosen
+             WHERE pk.nim = ?
+             ORDER BY mk.nama_matkul, k.nama_kelas'
+        );
+        mysqli_stmt_bind_param($classesStmt, 's', $nim);
+        mysqli_stmt_execute($classesStmt);
+        $classesResult = mysqli_stmt_get_result($classesStmt);
+        while ($row = mysqli_fetch_assoc($classesResult)) {
+            $classes[] = $row;
+        }
+        mysqli_stmt_close($classesStmt);
+
+        $availableStmt = mysqli_prepare(
+            $conn,
+            'SELECT k.id_kelas, k.nama_kelas, mk.kode_matkul, mk.nama_matkul, mk.sks, d.nama_dosen
+             FROM kelas k
+             INNER JOIN mata_kuliah mk ON mk.kode_matkul = k.kode_matkul
+             INNER JOIN dosen d ON d.id_dosen = k.id_dosen
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM peserta_kelas pk WHERE pk.id_kelas = k.id_kelas AND pk.nim = ?
+             )
+             ORDER BY mk.nama_matkul, k.nama_kelas'
+        );
+        mysqli_stmt_bind_param($availableStmt, 's', $nim);
+        mysqli_stmt_execute($availableStmt);
+        $availableResult = mysqli_stmt_get_result($availableStmt);
+        while ($row = mysqli_fetch_assoc($availableResult)) {
+            $availableClasses[] = $row;
+        }
+        mysqli_stmt_close($availableStmt);
+    }
+} catch (mysqli_sql_exception $exception) {
+    error_log('Student dashboard query failed: ' . $exception->getMessage());
+    http_response_code(500);
+    $dataError = true;
+}
+
+if (!$student && !$dataError) {
     http_response_code(404);
     exit('Profil mahasiswa belum tersedia.');
 }
 
-$nim = (string) $student['nim'];
-$classesStmt = mysqli_prepare(
-    $conn,
-    'SELECT k.id_kelas, k.nama_kelas, mk.nama_matkul, mk.sks, d.nama_dosen, pk.tanggal_gabung
-     FROM peserta_kelas pk
-     INNER JOIN kelas k ON k.id_kelas = pk.id_kelas
-     INNER JOIN mata_kuliah mk ON mk.kode_matkul = k.kode_matkul
-     INNER JOIN dosen d ON d.id_dosen = k.id_dosen
-     WHERE pk.nim = ?
-     ORDER BY mk.nama_matkul, k.nama_kelas'
-);
-mysqli_stmt_bind_param($classesStmt, 's', $nim);
-mysqli_stmt_execute($classesStmt);
-$classesResult = mysqli_stmt_get_result($classesStmt);
-$classes = [];
-while ($row = mysqli_fetch_assoc($classesResult)) {
-    $classes[] = $row;
-}
-mysqli_stmt_close($classesStmt);
-
-$availableStmt = mysqli_prepare(
-    $conn,
-    'SELECT k.id_kelas, k.nama_kelas, mk.nama_matkul, mk.sks, d.nama_dosen
-     FROM kelas k
-     INNER JOIN mata_kuliah mk ON mk.kode_matkul = k.kode_matkul
-     INNER JOIN dosen d ON d.id_dosen = k.id_dosen
-     WHERE NOT EXISTS (
-         SELECT 1 FROM peserta_kelas pk WHERE pk.id_kelas = k.id_kelas AND pk.nim = ?
-     )
-     ORDER BY mk.nama_matkul, k.nama_kelas'
-);
-mysqli_stmt_bind_param($availableStmt, 's', $nim);
-mysqli_stmt_execute($availableStmt);
-$availableResult = mysqli_stmt_get_result($availableStmt);
-$availableClasses = [];
-while ($row = mysqli_fetch_assoc($availableResult)) {
-    $availableClasses[] = $row;
-}
-mysqli_stmt_close($availableStmt);
-
+$studentName = (string) ($student['nama_mahasiswa'] ?? $_SESSION['nama_lengkap'] ?? $_SESSION['username'] ?? 'Mahasiswa');
+$studentNim = (string) ($student['nim'] ?? $_SESSION['nim'] ?? '');
 $messages = [
-    'sukses' => 'Perubahan berhasil disimpan.',
+    'sukses' => 'Anda sudah bergabung ke kelas.',
     'gagal' => 'Permintaan gagal. Periksa data lalu coba lagi.',
     'sudah_terdaftar' => 'Anda sudah terdaftar di kelas tersebut.',
 ];
@@ -76,92 +90,104 @@ function h(string $value): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kelas mahasiswa | EduSpace</title>
-    <style>
-        :root { color-scheme: light; font-family: Arial, sans-serif; color: #1f2937; background: #f6f7f9; }
-        * { box-sizing: border-box; }
-        body { margin: 0; }
-        header { padding: 18px max(20px, calc((100% - 1080px) / 2)); background: #fff; border-bottom: 1px solid #d1d5db; display: flex; justify-content: space-between; gap: 16px; }
-        header a { color: #1d4ed8; }
-        main { max-width: 1080px; margin: 36px auto; padding: 0 20px; }
-        h1 { color: #1e3a8a; }
-        h2 { margin-top: 36px; color: #1e3a8a; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
-        article { background: #fff; border: 1px solid #d1d5db; border-radius: 12px; padding: 20px; }
-        article p { margin: 8px 0; line-height: 1.5; }
-        a, button, label[for], select, input[type="radio"], input[type="checkbox"] { cursor: pointer; }
-        a.button, button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: #2554e8; color: #fff; padding: 10px 16px; font: inherit; text-decoration: none; }
-        a.button:hover, button:hover { background: #1d4ed8; }
-        a.button:active, button:active { background: #1e40af; }
-        button:disabled { background: #6b7280; cursor: not-allowed; }
-        a:focus-visible, button:focus-visible { outline: 3px solid #111827; outline-offset: 3px; }
-        form { margin-top: 14px; }
-        .message { padding: 12px 14px; border: 1px solid #6b7280; background: #fff; border-radius: 7px; }
-        .empty { color: #374151; padding: 16px 0; }
-        @media (max-width: 540px) { header { flex-wrap: wrap; } main { margin-top: 24px; } }
-    </style>
+    <title>Daftar kelas mahasiswa | EduSpace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 <body>
-    <header>
-        <strong>EduSpace / Kelas mahasiswa</strong>
-        <nav aria-label="Navigasi mahasiswa"><a href="dashboard.php">Kelas</a></nav>
-        <div>
-            <?= h((string) $student['nama_mahasiswa']) ?> · <?= h($nim) ?>
-            <form action="../auth/logout.php" method="post">
+    <a class="skip-link" href="#main-content">Lewati ke konten</a>
+    <div class="student-shell">
+        <aside class="student-sidebar">
+            <a class="student-brand" href="dashboard.php">EduSpace</a>
+            <nav class="student-navigation" aria-label="Navigasi mahasiswa">
+                <a class="navigation-link is-active" href="dashboard.php" aria-current="page">
+                    <img src="../assets/images/student/book.svg" alt="" width="26" height="23">
+                    <span>Daftar Kelas</span>
+                </a>
+            </nav>
+            <div class="student-profile">
+                <img class="profile-divider" src="../assets/images/student/sidebar-divider.svg" alt="" width="201" height="1">
+                <span class="profile-label">PORTAL MAHASISWA</span>
+                <strong class="profile-name"><?= h($studentName) ?></strong>
+                <?php if ($studentNim !== ''): ?><span class="profile-role">NIM <?= h($studentNim) ?></span><?php endif; ?>
+            </div>
+            <form class="logout-form" action="../auth/logout.php" method="post">
                 <input type="hidden" name="csrf_token" value="<?= h($logoutToken) ?>">
-                <button type="submit">Keluar</button>
+                <button class="logout-button" type="submit">Keluar</button>
             </form>
-        </div>
-    </header>
-    <main>
-        <h1>Kelas Anda</h1>
-        <p>Pilih kelas untuk membuka materi dan tugas, atau bergabung ke kelas yang tersedia.</p>
-        <p id="loading-status" class="message" role="status" aria-live="polite" hidden></p>
-        <?php if ($message !== ''): ?><p class="message" role="status"><?= h($message) ?></p><?php endif; ?>
+        </aside>
 
-        <section aria-labelledby="enrolled-title">
-            <h2 id="enrolled-title">Kelas yang diikuti</h2>
-            <?php if ($classes === []): ?>
-                <p class="empty">Belum ada kelas yang diikuti. Pilih kelas yang tersedia di bawah.</p>
-            <?php else: ?>
-                <div class="grid">
-                    <?php foreach ($classes as $class): ?>
-                        <article>
-                            <h3><?= h($class['nama_kelas']) ?> · <?= h($class['nama_matkul']) ?></h3>
-                            <p><?= (int) $class['sks'] ?> SKS · Dosen: <?= h($class['nama_dosen']) ?></p>
-                            <p>Bergabung: <?= h($class['tanggal_gabung']) ?></p>
-                            <a class="button" href="gabung_kelas.php?id_kelas=<?= (int) $class['id_kelas'] ?>">Buka kelas</a>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </section>
+        <main class="student-main" id="main-content">
+            <div class="student-topbar"></div>
+            <div class="student-content">
+                <header class="page-heading">
+                    <p class="page-kicker">Portal mahasiswa</p>
+                    <h1 id="page-title">Daftar kelas</h1>
+                    <p>Kelas yang Anda ikuti dan mata kuliah yang dapat Anda pilih.</p>
+                </header>
 
-        <section aria-labelledby="available-title">
-            <h2 id="available-title">Kelas yang tersedia</h2>
-            <?php if ($availableClasses === []): ?>
-                <p class="empty">Tidak ada kelas lain yang tersedia untuk diikuti.</p>
-            <?php else: ?>
-                <div class="grid">
-                    <?php foreach ($availableClasses as $class): ?>
-                        <article>
-                            <h3><?= h($class['nama_kelas']) ?> · <?= h($class['nama_matkul']) ?></h3>
-                            <p><?= (int) $class['sks'] ?> SKS · Dosen: <?= h($class['nama_dosen']) ?></p>
-                            <form action="gabung_kelas.php" method="post">
-                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                <input type="hidden" name="action" value="join">
-                                <input type="hidden" name="id_kelas" value="<?= (int) $class['id_kelas'] ?>">
-                                <button type="submit">Gabung kelas</button>
-                            </form>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </section>
-    </main>
-    <footer><p>EduSpace · Portal akademik</p></footer>
+                <p id="loading-status" class="notice notice-info" role="status" aria-live="polite" hidden></p>
+                <?php if ($message !== ''): ?>
+                    <p class="notice notice-info" role="status"><?= h($message) ?></p>
+                <?php endif; ?>
+                <?php if ($dataError): ?>
+                    <p class="notice notice-error" role="alert">Data kelas gagal dimuat. Muat ulang halaman, lalu hubungi pengelola jika masalah berlanjut.</p>
+                <?php else: ?>
+                    <section class="class-section" aria-labelledby="enrolled-title">
+                        <div class="section-heading">
+                            <h2 id="enrolled-title">Kelas yang diikuti</h2>
+                        </div>
+                        <?php if ($classes === []): ?>
+                            <p class="empty-state">Anda belum mengikuti kelas. Pilih kelas yang tersedia di bawah untuk melihat materi dan tugas.</p>
+                        <?php else: ?>
+                            <div class="class-grid">
+                                <?php foreach ($classes as $class): ?>
+                                    <article class="class-card">
+                                        <span class="class-code"><?= h($class['kode_matkul']) ?></span>
+                                        <h3><?= h($class['nama_matkul']) ?></h3>
+                                        <p class="class-name"><?= h($class['nama_kelas']) ?> · <?= (int) $class['sks'] ?> SKS</p>
+                                        <p class="class-instructor">Dosen: <?= h($class['nama_dosen']) ?></p>
+                                        <a class="primary-link" href="gabung_kelas.php?id_kelas=<?= (int) $class['id_kelas'] ?>">Buka kelas</a>
+                                    </article>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </section>
+
+                    <section class="class-section available-section" aria-labelledby="available-title">
+                        <div class="section-heading">
+                            <h2 id="available-title">Kelas yang tersedia</h2>
+                        </div>
+                        <?php if ($availableClasses === []): ?>
+                            <p class="empty-state">Tidak ada kelas lain yang tersedia untuk diikuti.</p>
+                        <?php else: ?>
+                            <div class="class-grid">
+                                <?php foreach ($availableClasses as $class): ?>
+                                    <article class="class-card available-card">
+                                        <span class="class-code"><?= h($class['kode_matkul']) ?></span>
+                                        <h3><?= h($class['nama_matkul']) ?></h3>
+                                        <p class="class-name"><?= h($class['nama_kelas']) ?> · <?= (int) $class['sks'] ?> SKS</p>
+                                        <p class="class-instructor">Dosen: <?= h($class['nama_dosen']) ?></p>
+                                        <form class="join-form" action="gabung_kelas.php" method="post" data-loading="true">
+                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                            <input type="hidden" name="action" value="join">
+                                            <input type="hidden" name="id_kelas" value="<?= (int) $class['id_kelas'] ?>">
+                                            <button class="primary-button" type="submit">Gabung kelas</button>
+                                        </form>
+                                    </article>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </section>
+                <?php endif; ?>
+            </div>
+        </main>
+    </div>
     <script>
-        document.addEventListener('submit', () => {
+        document.addEventListener('submit', (event) => {
+            if (!event.target.matches('form[data-loading="true"]')) return;
             const status = document.getElementById('loading-status');
             status.textContent = 'Memproses permintaan...';
             status.hidden = false;

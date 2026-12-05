@@ -6,6 +6,7 @@ AGENTS.md
 .codex/
 .gemini/
 .opencode/
+.playwright-mcp/
 
 # All Markdown files
 *.md
@@ -14,3 +15,5 @@ AGENTS.md
 .env.*
 !/config/database.local.example.php
 /config/database.local.php
+uploads/jawaban/cfd8377ab3821d1ab9c4a292e9f64c6b.pdf
+uploads/materi/40c8fa15650206181482853197a3f142.pdf

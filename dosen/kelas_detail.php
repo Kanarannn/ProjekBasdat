@@ -14,7 +14,8 @@ if (!$classId || $classId < 1) {
 
 $classStmt = mysqli_prepare(
     $conn,
-    'SELECT k.id_kelas, k.nama_kelas, mk.nama_matkul, mk.sks, d.id_dosen, d.nama_dosen,
+    'SELECT k.id_kelas, k.nama_kelas, mk.kode_matkul, mk.nama_matkul, mk.sks,
+            d.id_dosen, d.nama_dosen, d.jabatan,
             ta.tahun_ajaran, ta.semester
      FROM kelas k
      INNER JOIN mata_kuliah mk ON mk.kode_matkul = k.kode_matkul
@@ -32,11 +33,13 @@ if (!$class) {
     exit('Kelas tidak ditemukan atau Anda tidak memiliki akses.');
 }
 
-$silabusStmt = mysqli_prepare($conn, 'SELECT deskripsi_mk, capaian_pembelajaran FROM silabus WHERE id_kelas = ?');
+$silabusStmt = mysqli_prepare($conn, 'SELECT deskripsi_mk, capaian_pembelajaran, file_rps FROM silabus WHERE id_kelas = ?');
 mysqli_stmt_bind_param($silabusStmt, 'i', $classId);
 mysqli_stmt_execute($silabusStmt);
-$silabus = mysqli_fetch_assoc(mysqli_stmt_get_result($silabusStmt)) ?: ['deskripsi_mk' => '', 'capaian_pembelajaran' => ''];
+$silabus = mysqli_fetch_assoc(mysqli_stmt_get_result($silabusStmt)) ?: ['deskripsi_mk' => '', 'capaian_pembelajaran' => '', 'file_rps' => null];
 mysqli_stmt_close($silabusStmt);
+$rpsFile = basename((string) ($silabus['file_rps'] ?? ''));
+$rpsAvailable = $rpsFile !== '' && is_file(__DIR__ . '/../uploads/rps/' . $rpsFile);
 
 $meetingStmt = mysqli_prepare(
     $conn,
@@ -100,6 +103,8 @@ $message = match ($_GET['pesan'] ?? '') {
     default => '',
 };
 $token = csrf_token();
+$logoutToken = $_SESSION['logout_token'] ?? bin2hex(random_bytes(32));
+$_SESSION['logout_token'] = $logoutToken;
 
 function h(string $value): string
 {
@@ -112,269 +117,383 @@ function h(string $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($class['nama_kelas']) ?> | EduSpace</title>
-    <style>
-        :root { color-scheme: light; font-family: Arial, sans-serif; color: #1f2937; background: #f6f7f9; }
-        * { box-sizing: border-box; }
-        body { margin: 0; }
-        header { padding: 18px max(20px, calc((100% - 1120px) / 2)); background: #fff; border-bottom: 1px solid #d1d5db; display: flex; justify-content: space-between; gap: 16px; }
-        header a, .file-link { color: #1d4ed8; }
-        main { max-width: 1120px; margin: 32px auto; padding: 0 20px 36px; }
-        h1, h2 { color: #1e3a8a; }
-        section { background: #fff; border: 1px solid #d1d5db; border-radius: 10px; padding: 20px; margin-top: 18px; }
-        .meeting { border-top: 1px solid #d1d5db; padding: 18px 0; }
-        .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
-        label { display: block; margin: 12px 0 5px; font-weight: 600; }
-        input, textarea, select, button { font: inherit; }
-        input:not([type="hidden"]):not([type="radio"]), textarea, select { width: 100%; max-width: 100%; padding: 10px; border: 1px solid #6b7280; border-radius: 5px; background: #fff; color: #111827; }
-        textarea { min-height: 100px; resize: vertical; }
-        a, button, label[for], select, input[type="radio"], input[type="checkbox"] { cursor: pointer; }
-        button, .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: #2554e8; color: #fff; padding: 10px 16px; text-decoration: none; margin-top: 10px; }
-        button:hover, .button:hover { background: #1d4ed8; }
-        button:active, .button:active { background: #1e40af; }
-        button:disabled { background: #6b7280; cursor: not-allowed; }
-        button.danger { background: #7f1d1d; }
-        button.danger:hover { background: #991b1b; }
-        a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #111827; outline-offset: 3px; }
-        .message { padding: 12px 14px; border: 1px solid #6b7280; border-radius: 7px; }
-        .empty { color: #374151; }
-        .record { padding: 14px 0; border-top: 1px solid #d1d5db; }
-        .record:first-child { border-top: 0; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 10px; border-bottom: 1px solid #d1d5db; text-align: left; vertical-align: top; }
-        .radio-row { display: flex; gap: 12px; flex-wrap: wrap; }
-        .radio-row label { display: inline-flex; gap: 5px; align-items: center; margin: 8px 0; font-weight: 400; }
-        @media (max-width: 600px) { header { flex-wrap: wrap; } main { margin-top: 20px; } section { padding: 15px; } table { display: block; overflow-x: auto; } }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/teacher.css">
+    <link rel="stylesheet" href="../assets/css/teacher-detail.css">
 </head>
 <body>
-    <header>
-        <strong>EduSpace / Pengelolaan kelas</strong>
-        <nav aria-label="Navigasi dosen"><a href="dashboard.php">Daftar kelas</a></nav>
-    </header>
-    <main>
-        <h1><?= h($class['nama_kelas']) ?> · <?= h($class['nama_matkul']) ?></h1>
-        <p><?= (int) $class['sks'] ?> SKS · <?= h($class['nama_dosen']) ?> · TA <?= h($class['tahun_ajaran']) ?>, <?= h($class['semester']) ?></p>
-        <p id="loading-status" class="message" role="status" aria-live="polite" hidden></p>
-        <?php if ($message !== ''): ?><p class="message" role="status"><?= h($message) ?></p><?php endif; ?>
-
-        <section>
-            <h2>Silabus / RPS</h2>
-            <form action="pertemuan_proses.php" method="post">
-                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                <input type="hidden" name="action" value="save_silabus">
-                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                <label for="deskripsi">Deskripsi mata kuliah</label>
-                <textarea id="deskripsi" name="deskripsi_mk"><?= h((string) $silabus['deskripsi_mk']) ?></textarea>
-                <label for="capaian">Capaian pembelajaran</label>
-                <textarea id="capaian" name="capaian_pembelajaran"><?= h((string) $silabus['capaian_pembelajaran']) ?></textarea>
-                <button type="submit">Simpan silabus</button>
+    <a class="skip-link" href="#main-content">Lewati ke konten</a>
+    <div class="teacher-shell">
+        <aside class="teacher-sidebar teacher-detail-sidebar">
+            <nav class="teacher-navigation" aria-label="Navigasi dosen">
+                <a class="navigation-link is-active" href="dashboard.php">
+                    <img src="../assets/images/teacher/detail/book.svg" alt="" width="26" height="23">
+                    <span>Daftar Kelas</span>
+                </a>
+            </nav>
+            <div class="teacher-profile">
+                <img class="sidebar-divider" src="../assets/images/teacher/detail/profile-divider.svg" alt="" width="201" height="1">
+                <span class="profile-label">PORTAL GURU</span>
+                <span class="profile-name"><?= h($class['nama_dosen']) ?></span>
+                <span class="profile-role"><?= h($class['jabatan'] ?: 'Dosen') ?></span>
+            </div>
+            <form class="logout-form" action="../auth/logout.php" method="post">
+                <input type="hidden" name="csrf_token" value="<?= h($logoutToken) ?>">
+                <button class="logout-button" type="submit">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10m5-3 4-5-4-5m4 5H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Keluar</span>
+                </button>
             </form>
-        </section>
+        </aside>
 
-        <section>
-            <h2>Daftar pertemuan</h2>
-            <?php if ($meetings === []): ?><p class="empty">Belum ada pertemuan. Tambahkan pertemuan untuk mulai mengisi materi atau tugas.</p><?php endif; ?>
-            <?php foreach ($meetings as $meeting): ?>
-                <div class="record">
-                    <strong>Pertemuan <?= (int) $meeting['pertemuan_ke'] ?> · <?= h($meeting['topik_bahasan']) ?></strong>
-                    <p><?= h($meeting['tanggal_pertemuan']) ?></p>
-                    <form action="pertemuan_proses.php" method="post">
-                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                        <input type="hidden" name="action" value="update_meeting">
-                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                        <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
-                        <div class="columns">
-                            <div><label for="edit-nomor-<?= (int) $meeting['id_pertemuan'] ?>">Nomor</label><input id="edit-nomor-<?= (int) $meeting['id_pertemuan'] ?>" type="number" name="pertemuan_ke" min="1" value="<?= (int) $meeting['pertemuan_ke'] ?>" required></div>
-                            <div><label for="edit-tanggal-<?= (int) $meeting['id_pertemuan'] ?>">Tanggal</label><input id="edit-tanggal-<?= (int) $meeting['id_pertemuan'] ?>" type="date" name="tanggal_pertemuan" value="<?= h($meeting['tanggal_pertemuan']) ?>" required></div>
-                        </div>
-                        <label for="edit-topik-<?= (int) $meeting['id_pertemuan'] ?>">Topik</label>
-                        <input id="edit-topik-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="topik_bahasan" value="<?= h($meeting['topik_bahasan']) ?>" maxlength="150" required>
-                        <button type="submit">Perbarui pertemuan</button>
-                    </form>
-                    <form class="inline" action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus pertemuan dan seluruh data terkait?')">
-                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                        <input type="hidden" name="action" value="delete_meeting">
-                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                        <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
-                        <button class="danger" type="submit">Hapus pertemuan</button>
-                    </form>
-                </div>
-            <?php endforeach; ?>
-            <form action="pertemuan_proses.php" method="post">
-                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                <input type="hidden" name="action" value="add_meeting">
-                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                <div class="columns">
-                    <div><label for="pertemuan-ke">Nomor pertemuan</label><input id="pertemuan-ke" type="number" name="pertemuan_ke" min="1" required></div>
-                    <div><label for="tanggal">Tanggal</label><input id="tanggal" type="date" name="tanggal_pertemuan" required></div>
-                </div>
-                <label for="topik">Topik bahasan</label>
-                <input id="topik" type="text" name="topik_bahasan" maxlength="150" required>
-                <button type="submit">Tambah pertemuan</button>
-            </form>
-        </section>
+        <header class="teacher-topbar">
+            <span class="visually-hidden">EduSpace, portal guru</span>
+        </header>
 
-        <section>
-            <h2>Materi, tugas, penilaian, dan presensi</h2>
-            <?php if ($meetings === []): ?><p class="empty">Tambahkan pertemuan terlebih dahulu.</p><?php endif; ?>
-            <?php foreach ($meetings as $meeting): ?>
-                <article class="meeting">
-                    <h3>Pertemuan <?= (int) $meeting['pertemuan_ke'] ?> · <?= h($meeting['topik_bahasan']) ?></h3>
-                    <?php
-                    $meetingRecords = array_values(array_filter(
-                        $records,
-                        static fn (array $record): bool => (int) $record['id_pertemuan'] === (int) $meeting['id_pertemuan']
-                    ));
-                    $materials = [];
-                    $tasks = [];
-                    foreach ($meetingRecords as $record) {
-                        if ($record['id_materi'] !== null) {
-                            $materials[(int) $record['id_materi']] = $record;
-                        }
-                        if ($record['id_tugas'] !== null) {
-                            $tasks[(int) $record['id_tugas']][(int) ($record['id_pengumpulan'] ?? 0)] = $record;
-                        }
-                    }
-                    ?>
-                    <div class="columns">
-                        <div>
-                            <h4>Materi</h4>
-                            <?php if ($materials === []): ?><p class="empty">Belum ada materi.</p><?php endif; ?>
-                            <?php foreach ($materials as $material): ?>
-                                <div class="record">
-                                    <a class="file-link" href="../uploads/materi/<?= rawurlencode(basename($material['file_materi'])) ?>"><?= h($material['judul_materi']) ?></a>
-                                    <form action="pertemuan_proses.php" method="post">
-                                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                        <input type="hidden" name="action" value="update_material">
-                                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                        <input type="hidden" name="id_materi" value="<?= (int) $material['id_materi'] ?>">
-                                        <label for="edit-materi-<?= (int) $material['id_materi'] ?>">Ubah judul materi</label>
-                                        <input id="edit-materi-<?= (int) $material['id_materi'] ?>" type="text" name="judul_materi" value="<?= h($material['judul_materi']) ?>" maxlength="150" required>
-                                        <button type="submit">Perbarui materi</button>
-                                    </form>
-                                    <form action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus materi ini?')">
-                                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                        <input type="hidden" name="action" value="delete_material">
-                                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                        <input type="hidden" name="id_materi" value="<?= (int) $material['id_materi'] ?>">
-                                        <button class="danger" type="submit">Hapus materi</button>
-                                    </form>
-                                </div>
-                            <?php endforeach; ?>
-                            <form action="pertemuan_proses.php" method="post" enctype="multipart/form-data">
-                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                <input type="hidden" name="action" value="add_material">
-                                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
-                                <label for="judul-materi-<?= (int) $meeting['id_pertemuan'] ?>">Judul materi</label>
-                                <input id="judul-materi-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="judul_materi" maxlength="150" required>
-                                <label for="file-materi-<?= (int) $meeting['id_pertemuan'] ?>">File materi, maksimal 10 MB</label>
-                                <input id="file-materi-<?= (int) $meeting['id_pertemuan'] ?>" type="file" name="file_materi" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip" required>
-                                <button type="submit">Unggah materi</button>
-                            </form>
-                        </div>
-                        <div>
-                            <h4>Tugas</h4>
-                            <?php if ($tasks === []): ?><p class="empty">Belum ada tugas.</p><?php endif; ?>
-                            <?php foreach ($tasks as $taskRecords): ?>
-                                <?php $task = reset($taskRecords); ?>
-                                <div class="record">
-                                    <h5><?= h($task['judul_tugas']) ?></h5>
-                                    <p><?= nl2br(h((string) $task['instruksi'])) ?></p>
-                                    <p>Tenggat: <?= h($task['tenggat_waktu']) ?></p>
-                                    <?php foreach ($taskRecords as $submission): ?>
-                                        <?php if (empty($submission['id_pengumpulan'])) { continue; } ?>
-                                        <form action="nilai_proses.php" method="post">
-                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                            <input type="hidden" name="id_pengumpulan" value="<?= (int) $submission['id_pengumpulan'] ?>">
-                                            <p><?= h($submission['nama_mahasiswa']) ?> (<?= h($submission['nim']) ?>) · <a class="file-link" href="../uploads/jawaban/<?= rawurlencode(basename($submission['file_jawaban'])) ?>">Unduh jawaban</a></p>
-                                            <label for="nilai-<?= (int) $submission['id_pengumpulan'] ?>">Nilai 0 sampai 100</label>
-                                            <input id="nilai-<?= (int) $submission['id_pengumpulan'] ?>" type="number" name="nilai" min="0" max="100" step="0.01" value="<?= $submission['nilai'] === null ? '' : h((string) $submission['nilai']) ?>" required>
-                                            <label for="catatan-<?= (int) $submission['id_pengumpulan'] ?>">Catatan dosen</label>
-                                            <textarea id="catatan-<?= (int) $submission['id_pengumpulan'] ?>" name="catatan_dosen"><?= h((string) $submission['catatan_dosen']) ?></textarea>
-                                            <button type="submit">Simpan nilai</button>
-                                        </form>
-                                    <?php endforeach; ?>
-                                    <form action="pertemuan_proses.php" method="post">
-                                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                        <input type="hidden" name="action" value="update_task">
-                                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                        <input type="hidden" name="id_tugas" value="<?= (int) $task['id_tugas'] ?>">
-                                        <label for="edit-judul-tugas-<?= (int) $task['id_tugas'] ?>">Ubah judul tugas</label>
-                                        <input id="edit-judul-tugas-<?= (int) $task['id_tugas'] ?>" type="text" name="judul_tugas" value="<?= h($task['judul_tugas']) ?>" maxlength="150" required>
-                                        <label for="edit-instruksi-<?= (int) $task['id_tugas'] ?>">Ubah instruksi</label>
-                                        <textarea id="edit-instruksi-<?= (int) $task['id_tugas'] ?>" name="instruksi"><?= h((string) $task['instruksi']) ?></textarea>
-                                        <label for="edit-tenggat-<?= (int) $task['id_tugas'] ?>">Ubah tenggat waktu</label>
-                                        <input id="edit-tenggat-<?= (int) $task['id_tugas'] ?>" type="datetime-local" name="tenggat_waktu" value="<?= h(date('Y-m-d\TH:i', strtotime($task['tenggat_waktu']))) ?>" required>
-                                        <button type="submit">Perbarui tugas</button>
-                                    </form>
-                                    <form action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus tugas beserta pengumpulan dan nilai?')">
-                                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                        <input type="hidden" name="action" value="delete_task">
-                                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                        <input type="hidden" name="id_tugas" value="<?= (int) $task['id_tugas'] ?>">
-                                        <button class="danger" type="submit">Hapus tugas</button>
-                                    </form>
-                                </div>
-                            <?php endforeach; ?>
-                            <form action="pertemuan_proses.php" method="post">
-                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                                <input type="hidden" name="action" value="add_task">
-                                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                                <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
-                                <label for="judul-tugas-<?= (int) $meeting['id_pertemuan'] ?>">Judul tugas</label>
-                                <input id="judul-tugas-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="judul_tugas" maxlength="150" required>
-                                <label for="instruksi-<?= (int) $meeting['id_pertemuan'] ?>">Instruksi</label>
-                                <textarea id="instruksi-<?= (int) $meeting['id_pertemuan'] ?>" name="instruksi"></textarea>
-                                <label for="tenggat-<?= (int) $meeting['id_pertemuan'] ?>">Tenggat waktu</label>
-                                <input id="tenggat-<?= (int) $meeting['id_pertemuan'] ?>" type="datetime-local" name="tenggat_waktu" required>
-                                <button type="submit">Buat tugas</button>
-                            </form>
-                        </div>
-                    </div>
-                    <h4>Presensi peserta</h4>
-                    <?php if ($participants === []): ?>
-                        <p class="empty">Belum ada mahasiswa yang bergabung.</p>
+        <main class="teacher-detail-main" id="main-content">
+            <div class="teacher-detail-content">
+                <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+                    <a href="dashboard.php">
+                        <img class="back-icon" src="../assets/images/teacher/detail/back.svg" alt="" width="31" height="24">
+                        <span>Kembali ke Daftar Kelas</span>
+                    </a>
+                    <span aria-hidden="true">/</span>
+                    <span><?= h($class['kode_matkul']) ?> - <?= h($class['nama_matkul']) ?></span>
+                </nav>
+
+                <p id="loading-status" class="detail-notice detail-notice-loading" role="status" aria-live="polite" hidden></p>
+                <?php if ($message !== ''): ?><p class="detail-notice" role="status"><?= h($message) ?></p><?php endif; ?>
+
+                <section class="class-hero" aria-labelledby="page-title">
+                    <span class="course-code"><?= h($class['kode_matkul']) ?></span>
+                    <h1 id="page-title"><?= h($class['nama_kelas']) ?> - <?= h($class['nama_matkul']) ?></h1>
+                    <p>Guru Pengampu: <?= h($class['nama_dosen']) ?></p>
+                    <button class="detail-button hero-edit-button" type="button" data-dialog-open="silabus-edit-dialog">
+                        <img src="../assets/images/teacher/detail/edit-icon.svg" alt="" width="16.1665" height="16.1665">
+                        <span>Edit RPS / Silabus</span>
+                    </button>
+                </section>
+
+                <section class="syllabus-card" aria-labelledby="syllabus-title">
+                    <h2 id="syllabus-title">Deskripsi mata pelajaran &amp; silabus</h2>
+                    <img class="description-divider" src="../assets/images/teacher/detail/description-divider.svg" alt="" width="969.004" height="1">
+                    <?php if (trim((string) $silabus['deskripsi_mk']) !== ''): ?>
+                        <p class="syllabus-description"><?= nl2br(h((string) $silabus['deskripsi_mk'])) ?></p>
                     <?php else: ?>
-                        <form action="../mahasiswa/presensi_proses.php" method="post">
-                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
-                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
-                            <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
-                            <table>
-                                <thead><tr><th>NIM</th><th>Nama</th><th>Status</th></tr></thead>
-                                <tbody>
-                                <?php foreach ($participants as $participant): ?>
-                                    <?php
-                                    $attendanceStmt = mysqli_prepare($conn, 'SELECT status_kehadiran FROM presensi WHERE id_pertemuan = ? AND nim = ?');
-                                    mysqli_stmt_bind_param($attendanceStmt, 'is', $meeting['id_pertemuan'], $participant['nim']);
-                                    mysqli_stmt_execute($attendanceStmt);
-                                    $attendance = mysqli_fetch_assoc(mysqli_stmt_get_result($attendanceStmt));
-                                    mysqli_stmt_close($attendanceStmt);
-                                    $currentStatus = $attendance['status_kehadiran'] ?? '';
-                                    ?>
-                                    <tr>
-                                        <td><?= h($participant['nim']) ?></td>
-                                        <td><?= h($participant['nama_mahasiswa']) ?></td>
-                                        <td><div class="radio-row">
-                                            <?php foreach (['Hadir', 'Izin', 'Sakit', 'Alpha'] as $status): ?>
-                                                <label><input type="radio" name="status[<?= h($participant['nim']) ?>]" value="<?= h($status) ?>" <?= $currentStatus === $status ? 'checked' : '' ?> required> <?= h($status) ?></label>
-                                            <?php endforeach; ?>
-                                        </div></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                            <button type="submit">Simpan presensi</button>
-                        </form>
+                        <p class="syllabus-description syllabus-empty">Deskripsi mata kuliah belum diisi.</p>
                     <?php endif; ?>
-                </article>
-            <?php endforeach; ?>
-        </section>
-    </main>
-    <footer><p>EduSpace · Portal akademik</p></footer>
+                    <div class="syllabus-actions">
+                        <?php if ($rpsAvailable): ?>
+                            <a class="detail-button" href="../uploads/rps/<?= rawurlencode($rpsFile) ?>" download>
+                                <img src="../assets/images/teacher/detail/syllabus-icon.svg" alt="" width="11.75" height="14.5357">
+                                <span>RPS / Silabus</span>
+                            </a>
+                        <?php else: ?>
+                            <button class="detail-button" type="button" data-dialog-open="silabus-view-dialog">
+                                <img src="../assets/images/teacher/detail/syllabus-icon.svg" alt="" width="11.75" height="14.5357">
+                                <span>RPS / Silabus</span>
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </section>
+
+                <section class="meetings-section" aria-labelledby="meetings-title">
+                    <header class="section-heading">
+                        <h2 id="meetings-title">Daftar Pertemuan</h2>
+                        <button class="detail-button add-meeting-button" type="button" data-dialog-open="meeting-add-dialog">
+                            <img src="../assets/images/teacher/detail/plus.svg" alt="" width="13" height="13">
+                            <span>Tambah Pertemuan</span>
+                        </button>
+                    </header>
+
+                    <?php if ($meetings === []): ?>
+                        <p class="detail-empty">Belum ada pertemuan. Tambahkan pertemuan untuk mulai mengisi materi atau tugas.</p>
+                    <?php else: ?>
+                        <div class="meeting-list">
+                            <?php foreach ($meetings as $meeting): ?>
+                                <?php
+                                $meetingRecords = array_values(array_filter(
+                                    $records,
+                                    static fn (array $record): bool => (int) $record['id_pertemuan'] === (int) $meeting['id_pertemuan']
+                                ));
+                                $materials = [];
+                                $tasks = [];
+                                foreach ($meetingRecords as $record) {
+                                    if ($record['id_materi'] !== null) {
+                                        $materials[(int) $record['id_materi']] = $record;
+                                    }
+                                    if ($record['id_tugas'] !== null) {
+                                        $tasks[(int) $record['id_tugas']][(int) ($record['id_pengumpulan'] ?? 0)] = $record;
+                                    }
+                                }
+                                ?>
+                                <details class="meeting-item">
+                                    <summary class="meeting-summary">
+                                        <span class="meeting-badge">
+                                            <img src="../assets/images/teacher/detail/meeting-icon.svg" alt="" width="19.5" height="13.5">
+                                            <span>Pertemuan <?= (int) $meeting['pertemuan_ke'] ?></span>
+                                        </span>
+                                        <strong class="meeting-topic"><?= h($meeting['topik_bahasan']) ?></strong>
+                                        <img class="meeting-toggle-icon" src="../assets/images/teacher/detail/meeting-toggle.svg" alt="" width="25" height="25">
+                                    </summary>
+
+                                    <div class="meeting-panel">
+                                        <p class="meeting-date">Tanggal pertemuan: <?= h($meeting['tanggal_pertemuan']) ?></p>
+                                        <div class="meeting-controls">
+                                            <form action="pertemuan_proses.php" method="post">
+                                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                <input type="hidden" name="action" value="update_meeting">
+                                                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
+                                                <div class="form-grid">
+                                                    <div>
+                                                        <label for="edit-nomor-<?= (int) $meeting['id_pertemuan'] ?>">Nomor pertemuan</label>
+                                                        <input id="edit-nomor-<?= (int) $meeting['id_pertemuan'] ?>" type="number" name="pertemuan_ke" min="1" value="<?= (int) $meeting['pertemuan_ke'] ?>" required>
+                                                    </div>
+                                                    <div>
+                                                        <label for="edit-tanggal-<?= (int) $meeting['id_pertemuan'] ?>">Tanggal</label>
+                                                        <input id="edit-tanggal-<?= (int) $meeting['id_pertemuan'] ?>" type="date" name="tanggal_pertemuan" value="<?= h($meeting['tanggal_pertemuan']) ?>" required>
+                                                    </div>
+                                                </div>
+                                                <label for="edit-topik-<?= (int) $meeting['id_pertemuan'] ?>">Topik bahasan</label>
+                                                <input id="edit-topik-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="topik_bahasan" value="<?= h($meeting['topik_bahasan']) ?>" maxlength="150" required>
+                                                <button class="detail-button" type="submit">Perbarui pertemuan</button>
+                                            </form>
+                                            <form action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus pertemuan dan seluruh data terkait?')">
+                                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                <input type="hidden" name="action" value="delete_meeting">
+                                                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
+                                                <button class="detail-button danger-button" type="submit">Hapus pertemuan</button>
+                                            </form>
+                                        </div>
+
+                                        <div class="management-grid">
+                                            <section class="management-card" aria-labelledby="materials-title-<?= (int) $meeting['id_pertemuan'] ?>">
+                                                <h3 id="materials-title-<?= (int) $meeting['id_pertemuan'] ?>">Materi</h3>
+                                                <?php if ($materials === []): ?><p class="detail-empty">Belum ada materi.</p><?php endif; ?>
+                                                <?php foreach ($materials as $material): ?>
+                                                    <div class="record">
+                                                        <a class="file-link" href="../uploads/materi/<?= rawurlencode(basename($material['file_materi'])) ?>"><?= h($material['judul_materi']) ?></a>
+                                                        <form action="pertemuan_proses.php" method="post">
+                                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                            <input type="hidden" name="action" value="update_material">
+                                                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                            <input type="hidden" name="id_materi" value="<?= (int) $material['id_materi'] ?>">
+                                                            <label for="edit-materi-<?= (int) $material['id_materi'] ?>">Ubah judul materi</label>
+                                                            <input id="edit-materi-<?= (int) $material['id_materi'] ?>" type="text" name="judul_materi" value="<?= h($material['judul_materi']) ?>" maxlength="150" required>
+                                                            <button class="detail-button" type="submit">Perbarui materi</button>
+                                                        </form>
+                                                        <form action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus materi ini?')">
+                                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                            <input type="hidden" name="action" value="delete_material">
+                                                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                            <input type="hidden" name="id_materi" value="<?= (int) $material['id_materi'] ?>">
+                                                            <button class="detail-button danger-button" type="submit">Hapus materi</button>
+                                                        </form>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                                <form action="pertemuan_proses.php" method="post" enctype="multipart/form-data">
+                                                    <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                    <input type="hidden" name="action" value="add_material">
+                                                    <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                    <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
+                                                    <label for="judul-materi-<?= (int) $meeting['id_pertemuan'] ?>">Judul materi</label>
+                                                    <input id="judul-materi-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="judul_materi" maxlength="150" required>
+                                                    <label for="file-materi-<?= (int) $meeting['id_pertemuan'] ?>">File materi, maksimal 10 MB</label>
+                                                    <input id="file-materi-<?= (int) $meeting['id_pertemuan'] ?>" type="file" name="file_materi" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip" required>
+                                                    <button class="detail-button" type="submit">Unggah materi</button>
+                                                </form>
+                                            </section>
+
+                                            <section class="management-card" aria-labelledby="tasks-title-<?= (int) $meeting['id_pertemuan'] ?>">
+                                                <h3 id="tasks-title-<?= (int) $meeting['id_pertemuan'] ?>">Tugas dan penilaian</h3>
+                                                <?php if ($tasks === []): ?><p class="detail-empty">Belum ada tugas.</p><?php endif; ?>
+                                                <?php foreach ($tasks as $taskRecords): ?>
+                                                    <?php $task = reset($taskRecords); ?>
+                                                    <div class="record">
+                                                        <h4><?= h($task['judul_tugas']) ?></h4>
+                                                        <p><?= nl2br(h((string) $task['instruksi'])) ?></p>
+                                                        <p>Tenggat: <?= h($task['tenggat_waktu']) ?></p>
+                                                        <?php foreach ($taskRecords as $submission): ?>
+                                                            <?php if (empty($submission['id_pengumpulan'])) { continue; } ?>
+                                                            <form action="nilai_proses.php" method="post">
+                                                                <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                                <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                                <input type="hidden" name="id_pengumpulan" value="<?= (int) $submission['id_pengumpulan'] ?>">
+                                                                <p><?= h($submission['nama_mahasiswa']) ?> (<?= h($submission['nim']) ?>) · <a class="file-link" href="../uploads/jawaban/<?= rawurlencode(basename($submission['file_jawaban'])) ?>">Unduh jawaban</a></p>
+                                                                <label for="nilai-<?= (int) $submission['id_pengumpulan'] ?>">Nilai 0 sampai 100</label>
+                                                                <input id="nilai-<?= (int) $submission['id_pengumpulan'] ?>" type="number" name="nilai" min="0" max="100" step="0.01" value="<?= $submission['nilai'] === null ? '' : h((string) $submission['nilai']) ?>" required>
+                                                                <label for="catatan-<?= (int) $submission['id_pengumpulan'] ?>">Catatan dosen</label>
+                                                                <textarea id="catatan-<?= (int) $submission['id_pengumpulan'] ?>" name="catatan_dosen"><?= h((string) $submission['catatan_dosen']) ?></textarea>
+                                                                <button class="detail-button" type="submit">Simpan nilai</button>
+                                                            </form>
+                                                        <?php endforeach; ?>
+                                                        <form action="pertemuan_proses.php" method="post">
+                                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                            <input type="hidden" name="action" value="update_task">
+                                                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                            <input type="hidden" name="id_tugas" value="<?= (int) $task['id_tugas'] ?>">
+                                                            <label for="edit-judul-tugas-<?= (int) $task['id_tugas'] ?>">Ubah judul tugas</label>
+                                                            <input id="edit-judul-tugas-<?= (int) $task['id_tugas'] ?>" type="text" name="judul_tugas" value="<?= h($task['judul_tugas']) ?>" maxlength="150" required>
+                                                            <label for="edit-instruksi-<?= (int) $task['id_tugas'] ?>">Ubah instruksi</label>
+                                                            <textarea id="edit-instruksi-<?= (int) $task['id_tugas'] ?>" name="instruksi"><?= h((string) $task['instruksi']) ?></textarea>
+                                                            <label for="edit-tenggat-<?= (int) $task['id_tugas'] ?>">Ubah tenggat waktu</label>
+                                                            <input id="edit-tenggat-<?= (int) $task['id_tugas'] ?>" type="datetime-local" name="tenggat_waktu" value="<?= h(date('Y-m-d\TH:i', strtotime($task['tenggat_waktu']))) ?>" required>
+                                                            <button class="detail-button" type="submit">Perbarui tugas</button>
+                                                        </form>
+                                                        <form action="pertemuan_proses.php" method="post" onsubmit="return confirm('Hapus tugas beserta pengumpulan dan nilai?')">
+                                                            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                            <input type="hidden" name="action" value="delete_task">
+                                                            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                            <input type="hidden" name="id_tugas" value="<?= (int) $task['id_tugas'] ?>">
+                                                            <button class="detail-button danger-button" type="submit">Hapus tugas</button>
+                                                        </form>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                                <form action="pertemuan_proses.php" method="post">
+                                                    <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                    <input type="hidden" name="action" value="add_task">
+                                                    <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                    <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
+                                                    <label for="judul-tugas-<?= (int) $meeting['id_pertemuan'] ?>">Judul tugas</label>
+                                                    <input id="judul-tugas-<?= (int) $meeting['id_pertemuan'] ?>" type="text" name="judul_tugas" maxlength="150" required>
+                                                    <label for="instruksi-<?= (int) $meeting['id_pertemuan'] ?>">Instruksi</label>
+                                                    <textarea id="instruksi-<?= (int) $meeting['id_pertemuan'] ?>" name="instruksi"></textarea>
+                                                    <label for="tenggat-<?= (int) $meeting['id_pertemuan'] ?>">Tenggat waktu</label>
+                                                    <input id="tenggat-<?= (int) $meeting['id_pertemuan'] ?>" type="datetime-local" name="tenggat_waktu" required>
+                                                    <button class="detail-button" type="submit">Buat tugas</button>
+                                                </form>
+                                            </section>
+
+                                            <section class="management-card attendance-card" aria-labelledby="attendance-title-<?= (int) $meeting['id_pertemuan'] ?>">
+                                                <h3 id="attendance-title-<?= (int) $meeting['id_pertemuan'] ?>">Presensi peserta</h3>
+                                                <?php if ($participants === []): ?>
+                                                    <p class="detail-empty">Belum ada mahasiswa yang bergabung.</p>
+                                                <?php else: ?>
+                                                    <form action="../mahasiswa/presensi_proses.php" method="post">
+                                                        <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+                                                        <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+                                                        <input type="hidden" name="id_pertemuan" value="<?= (int) $meeting['id_pertemuan'] ?>">
+                                                        <div class="table-scroll">
+                                                            <table>
+                                                                <thead><tr><th>NIM</th><th>Nama</th><th>Status</th></tr></thead>
+                                                                <tbody>
+                                                                <?php foreach ($participants as $participant): ?>
+                                                                    <?php
+                                                                    $attendanceStmt = mysqli_prepare($conn, 'SELECT status_kehadiran FROM presensi WHERE id_pertemuan = ? AND nim = ?');
+                                                                    mysqli_stmt_bind_param($attendanceStmt, 'is', $meeting['id_pertemuan'], $participant['nim']);
+                                                                    mysqli_stmt_execute($attendanceStmt);
+                                                                    $attendance = mysqli_fetch_assoc(mysqli_stmt_get_result($attendanceStmt));
+                                                                    mysqli_stmt_close($attendanceStmt);
+                                                                    $currentStatus = $attendance['status_kehadiran'] ?? '';
+                                                                    ?>
+                                                                    <tr>
+                                                                        <td><?= h($participant['nim']) ?></td>
+                                                                        <td><?= h($participant['nama_mahasiswa']) ?></td>
+                                                                        <td>
+                                                                            <div class="radio-row">
+                                                                                <?php foreach (['Hadir', 'Izin', 'Sakit', 'Alpha'] as $status): ?>
+                                                                                    <label><input type="radio" name="status[<?= h($participant['nim']) ?>]" value="<?= h($status) ?>" <?= $currentStatus === $status ? 'checked' : '' ?> required> <?= h($status) ?></label>
+                                                                                <?php endforeach; ?>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                <?php endforeach; ?>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        <button class="detail-button" type="submit">Simpan presensi</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </section>
+                                        </div>
+                                    </div>
+                                </details>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            </div>
+        </main>
+
+        <footer class="visually-hidden">EduSpace, Portal akademik</footer>
+    </div>
+
+    <dialog class="detail-dialog" id="silabus-edit-dialog" aria-labelledby="silabus-edit-title">
+        <form action="pertemuan_proses.php" method="post">
+            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+            <input type="hidden" name="action" value="save_silabus">
+            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+            <h2 id="silabus-edit-title">Edit RPS / Silabus</h2>
+            <label for="deskripsi">Deskripsi mata kuliah</label>
+            <textarea id="deskripsi" name="deskripsi_mk"><?= h((string) $silabus['deskripsi_mk']) ?></textarea>
+            <label for="capaian">Capaian pembelajaran</label>
+            <textarea id="capaian" name="capaian_pembelajaran"><?= h((string) $silabus['capaian_pembelajaran']) ?></textarea>
+            <div class="dialog-actions">
+                <button class="detail-button secondary-button" type="button" data-dialog-close="silabus-edit-dialog">Batal</button>
+                <button class="detail-button" type="submit">Simpan silabus</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="detail-dialog" id="silabus-view-dialog" aria-labelledby="silabus-view-title">
+        <form method="dialog">
+            <h2 id="silabus-view-title">RPS / Silabus</h2>
+            <h3>Deskripsi mata kuliah</h3>
+            <p><?= trim((string) $silabus['deskripsi_mk']) !== '' ? nl2br(h((string) $silabus['deskripsi_mk'])) : 'Deskripsi mata kuliah belum diisi.' ?></p>
+            <h3>Capaian pembelajaran</h3>
+            <p><?= trim((string) $silabus['capaian_pembelajaran']) !== '' ? nl2br(h((string) $silabus['capaian_pembelajaran'])) : 'Capaian pembelajaran belum diisi.' ?></p>
+            <div class="dialog-actions">
+                <button class="detail-button" type="submit">Tutup</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="detail-dialog" id="meeting-add-dialog" aria-labelledby="meeting-add-title">
+        <form action="pertemuan_proses.php" method="post">
+            <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
+            <input type="hidden" name="action" value="add_meeting">
+            <input type="hidden" name="id_kelas" value="<?= (int) $classId ?>">
+            <h2 id="meeting-add-title">Tambah Pertemuan</h2>
+            <div class="form-grid">
+                <div>
+                    <label for="pertemuan-ke">Nomor pertemuan</label>
+                    <input id="pertemuan-ke" type="number" name="pertemuan_ke" min="1" required>
+                </div>
+                <div>
+                    <label for="tanggal">Tanggal</label>
+                    <input id="tanggal" type="date" name="tanggal_pertemuan" required>
+                </div>
+            </div>
+            <label for="topik">Topik bahasan</label>
+            <input id="topik" type="text" name="topik_bahasan" maxlength="150" required>
+            <div class="dialog-actions">
+                <button class="detail-button secondary-button" type="button" data-dialog-close="meeting-add-dialog">Batal</button>
+                <button class="detail-button" type="submit">Tambah pertemuan</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
-        document.addEventListener('submit', () => {
+        document.querySelectorAll('[data-dialog-open]').forEach((button) => {
+            button.addEventListener('click', () => {
+                document.getElementById(button.dataset.dialogOpen).showModal();
+            });
+        });
+
+        document.querySelectorAll('[data-dialog-close]').forEach((button) => {
+            button.addEventListener('click', () => {
+                document.getElementById(button.dataset.dialogClose).close();
+            });
+        });
+
+        document.addEventListener('submit', (event) => {
+            if (event.target instanceof HTMLFormElement && event.target.method === 'dialog') return;
             const status = document.getElementById('loading-status');
             status.textContent = 'Memproses perubahan...';
             status.hidden = false;

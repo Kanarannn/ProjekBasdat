@@ -20,7 +20,7 @@ $logoutToken = (string) $_SESSION['logout_token'];
 require_once __DIR__ . '/../config/koneksi.php';
 
 $userId = (int) $_SESSION['id_user'];
-$profileStmt = mysqli_prepare(
+$profileStmt = mysqli_prepare(2
     $conn,
     'SELECT id_dosen, nama_dosen, jabatan FROM dosen WHERE id_user = ? LIMIT 1'
 );
@@ -78,24 +78,15 @@ function h(string $value): string
 <body>
     <div class="teacher-shell">
         <aside class="teacher-sidebar">
-            <a class="teacher-brand" href="dashboard.php" aria-label="EduSpace, halaman utama guru">
-                <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/>
-                    <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M4.93 4.93l2.47 2.47m9.2 9.2 2.47 2.47m0-14.14-2.47 2.47m-9.2 9.2-2.47 2.47" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-                </svg>
-                <span>EduSpace</span>
-            </a>
-
             <nav class="teacher-navigation" aria-label="Navigasi guru">
                 <a class="navigation-link is-active" href="dashboard.php" aria-current="page">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M3 5.5c3.1-.9 6.1-.4 9 1.4v13c-2.9-1.8-5.9-2.3-9-1.4v-13Zm18 0c-3.1-.9-6.1-.4-9 1.4v13c2.9-1.8 5.9-2.3 9-1.4v-13Z" fill="currentColor"/>
-                    </svg>
+                    <img src="../assets/images/teacher/book.svg" alt="" width="26" height="23">
                     <span>Daftar Kelas</span>
                 </a>
             </nav>
 
             <div class="teacher-profile">
+                <img class="sidebar-divider" src="../assets/images/teacher/sidebar-divider.svg" alt="" width="201" height="1">
                 <span class="profile-label">PORTAL GURU</span>
                 <span class="profile-name"><?= h($teacherName) ?></span>
                 <span class="profile-role"><?= h($teacherRole) ?></span>
@@ -111,24 +102,29 @@ function h(string $value): string
             </form>
         </aside>
 
+        <header class="teacher-topbar">
+            <span class="visually-hidden">EduSpace, portal guru</span>
+        </header>
+
         <main class="teacher-main">
-            <div class="teacher-topbar" aria-hidden="true"></div>
             <section class="page-content" aria-labelledby="page-title">
                 <header class="page-heading">
                     <h1 id="page-title">Daftar Kelas</h1>
                     <p>Pilih kelas untuk mengelola Silabus (RPS), pertemuan, bahan ajar, tugas, dan mengisi presensi siswa.</p>
                 </header>
+                <p id="loading-status" class="notice notice-loading" role="status" aria-live="polite" hidden></p>
 
                 <?php if (!$teacher): ?>
                     <p class="notice notice-error" role="alert">Profil guru belum ditemukan. Hubungi administrator untuk melengkapi data akun Anda.</p>
                 <?php elseif (!$classes): ?>
-                    <p class="notice notice-empty">Belum ada kelas yang ditugaskan kepada Anda.</p>
+                    <p class="notice notice-empty">Belum ada kelas yang ditugaskan kepada Anda. Hubungi administrator untuk mendapatkan kelas.</p>
                 <?php else: ?>
                     <div class="class-grid">
                         <?php foreach ($classes as $class): ?>
                             <article class="class-card">
                                 <span class="class-credits"><?= (int) $class['sks'] ?> SKS</span>
                                 <h2><?= h($class['nama_kelas']) ?> - <?= h($class['nama_matkul']) ?></h2>
+                                <img class="class-card-divider" src="../assets/images/teacher/card-divider.svg" alt="" width="416" height="1">
                                 <p class="class-instructor"><?= h($teacherName) ?></p>
                                 <a class="class-action" href="kelas_detail.php?id_kelas=<?= urlencode((string) $class['id_kelas']) ?>">
                                     Buka Kelas
@@ -139,6 +135,16 @@ function h(string $value): string
                 <?php endif; ?>
             </section>
         </main>
+        <footer class="visually-hidden">EduSpace · Portal akademik</footer>
     </div>
+    <script>
+        const loadingStatus = document.getElementById('loading-status');
+        document.querySelectorAll('.class-action').forEach((link) => {
+            link.addEventListener('click', () => {
+                loadingStatus.textContent = 'Membuka kelas...';
+                loadingStatus.hidden = false;
+            });
+        });
+    </script>
 </body>
 </html>

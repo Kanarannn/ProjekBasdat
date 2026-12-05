@@ -16,8 +16,8 @@ $taskId = filter_input(INPUT_POST, 'id_tugas', FILTER_VALIDATE_INT);
 $userId = (int) $_SESSION['id_user'];
 $upload = $_FILES['file_jawaban'] ?? null;
 
-if (!$taskId || !is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-    header('Location: gabung_kelas.php?pesan=gagal');
+if (!$taskId || $taskId < 1) {
+    header('Location: dashboard.php?pesan=gagal');
     exit;
 }
 
@@ -47,7 +47,12 @@ $task = mysqli_fetch_assoc(mysqli_stmt_get_result($taskStmt));
 mysqli_stmt_close($taskStmt);
 
 if (!$task) {
-    header('Location: gabung_kelas.php?pesan=gagal');
+    header('Location: dashboard.php?pesan=gagal');
+    exit;
+}
+
+if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+    header('Location: gabung_kelas.php?id_kelas=' . (int) $task['id_kelas'] . '&pesan=gagal');
     exit;
 }
 
