@@ -124,31 +124,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>EduSpace - Masuk</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
     <!-- Header / Brand -->
     <header class="header">
         <a href="index.php" class="brand-logo" aria-label="EduSpace">
-            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" />
-                <line x1="12" y1="2" x2="12" y2="5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="12" y1="18.5" x2="12" y2="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="2" y1="12" x2="5.5" y2="12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="18.5" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="7" y1="3.34" x2="8.75" y2="6.37" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="15.25" y1="17.63" x2="17" y2="20.66" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="17" y1="3.34" x2="15.25" y2="6.37" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="8.75" y1="17.63" x2="7" y2="20.66" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="3.34" y1="7" x2="6.37" y2="8.75" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="17.63" y1="15.25" x2="20.66" y2="17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="3.34" y1="17" x2="6.37" y2="15.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                <line x1="17.63" y1="8.75" x2="20.66" y2="7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-            </svg>
+            <img class="brand-icon" src="assets/images/login/eduspace-logo.svg" alt="" width="46" height="46">
             <span class="brand-name">EduSpace</span>
         </a>
-        <nav aria-label="Navigasi akun"><a href="auth/register.php">Daftar mahasiswa</a></nav>
+        <nav class="header-nav" aria-label="Navigasi akun"><a href="auth/register.php">Daftar mahasiswa</a></nav>
     </header>
 
     <!-- Main Container -->
@@ -156,17 +142,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="auth-container">
             <!-- Left Card: Login Form -->
             <section class="auth-card" aria-labelledby="form-title">
-                <h1 id="form-title" class="auth-title">Welcome Back!</h1>
-                <p class="auth-subtitle">Silakan masuk ke akun EduSpace kamu.</p>
+                <div class="auth-header">
+                    <h1 id="form-title" class="auth-title">Welcome Back!</h1>
+                    <p class="auth-subtitle">Silakan masuk ke akun EduSpace kamu.</p>
+                </div>
 
                 <?php if ($error_msg !== ''): ?>
-                    <div style="background-color: #fee2e2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 16px;">
+                    <div class="alert-box alert-error" role="alert">
                         <?= htmlspecialchars($error_msg) ?>
                     </div>
                 <?php endif; ?>
 
                 <?php if ($success_msg !== ''): ?>
-                    <div style="background-color: #dcfce7; border: 1px solid #bbf7d0; color: #15803d; padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 16px;">
+                    <div class="alert-box alert-success" role="status">
                         <?= htmlspecialchars($success_msg) ?>
                     </div>
                 <?php endif; ?>
@@ -182,14 +170,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     id="btnSiswa" 
                                     role="tab" 
                                     aria-selected="<?= $selected_role === 'siswa' ? 'true' : 'false' ?>">
-                                Siswa
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                    <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                                </svg>
+                                <span>Siswa</span>
                             </button>
                             <button type="button" 
                                     class="role-btn <?= $selected_role === 'guru' ? 'active' : '' ?>" 
                                     id="btnGuru" 
                                     role="tab" 
                                     aria-selected="<?= $selected_role === 'guru' ? 'true' : 'false' ?>">
-                                Guru
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                                <span>Guru</span>
                             </button>
                         </div>
                     </div>
@@ -229,8 +225,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
 
                     <button type="submit" class="btn-submit">Masuk</button>
-
                 </form>
+
+                <hr class="card-divider">
+
+                <div class="help-section">
+                    <p class="help-text">Belum punya akun mahasiswa atau mengalami kendala?</p>
+                    <a class="help-link" href="auth/register.php">Daftar Akun Mahasiswa</a>
+                </div>
             </section>
 
             <!-- Right Column: Hero Showcase -->
@@ -245,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <footer><p>EduSpace · Portal akademik</p></footer>
+    <footer class="site-footer"><p>EduSpace · Portal akademik</p></footer>
 
     <script>
         // Segmented Switcher Role (Siswa / Guru)

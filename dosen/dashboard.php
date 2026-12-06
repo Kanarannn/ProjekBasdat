@@ -59,6 +59,16 @@ $teacherName = $teacher['nama_dosen']
     ?? 'Guru';
 $teacherRole = $teacher['jabatan'] ?? 'Guru';
 
+$activeTermLabel = 'TA 2026/2027 • Semester Ganjil';
+$termStmt = mysqli_prepare($conn, "SELECT tahun_ajaran, semester FROM tahun_akademik WHERE status_aktif = 'Aktif' LIMIT 1");
+if ($termStmt && mysqli_stmt_execute($termStmt)) {
+    $termRow = mysqli_fetch_assoc(mysqli_stmt_get_result($termStmt));
+    if ($termRow) {
+        $activeTermLabel = 'TA ' . $termRow['tahun_ajaran'] . ' • Semester ' . $termRow['semester'];
+    }
+    mysqli_stmt_close($termStmt);
+}
+
 function h(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
@@ -78,6 +88,10 @@ function h(string $value): string
 <body>
     <div class="teacher-shell">
         <aside class="teacher-sidebar">
+            <a class="teacher-brand" href="dashboard.php">
+                <img src="../assets/images/login/eduspace-logo.svg" alt="" width="30" height="30">
+                <span>EduSpace</span>
+            </a>
             <nav class="teacher-navigation" aria-label="Navigasi guru">
                 <a class="navigation-link is-active" href="dashboard.php" aria-current="page">
                     <img src="../assets/images/teacher/book.svg" alt="" width="26" height="23">
@@ -104,6 +118,10 @@ function h(string $value): string
 
         <header class="teacher-topbar">
             <span class="visually-hidden">EduSpace, portal guru</span>
+            <div class="status-pill" aria-label="Tahun akademik aktif">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span><?= h($activeTermLabel) ?></span>
+            </div>
         </header>
 
         <main class="teacher-main">

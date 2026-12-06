@@ -8,10 +8,20 @@ require_once __DIR__ . '/../config/koneksi.php';
 $student = null;
 $classes = [];
 $availableClasses = [];
+$activeTermLabel = 'TA 2026/2027 • Semester Ganjil';
 $dataError = false;
 
 try {
-    $studentStmt = mysqli_prepare($conn, 'SELECT nim, nama_mahasiswa FROM mahasiswa WHERE id_user = ? LIMIT 1');
+    $termStmt = mysqli_prepare($conn, "SELECT tahun_ajaran, semester FROM tahun_akademik WHERE status_aktif = 'Aktif' LIMIT 1");
+    if ($termStmt && mysqli_stmt_execute($termStmt)) {
+        $termRow = mysqli_fetch_assoc(mysqli_stmt_get_result($termStmt));
+        if ($termRow) {
+            $activeTermLabel = 'TA ' . $termRow['tahun_ajaran'] . ' • Semester ' . $termRow['semester'];
+        }
+        mysqli_stmt_close($termStmt);
+    }
+
+    $studentStmt = mysqli_prepare($conn, 'SELECT nim, nama_mahasiswa, kode_jurusan FROM mahasiswa WHERE id_user = ? LIMIT 1');
     mysqli_stmt_bind_param($studentStmt, 'i', $_SESSION['id_user']);
     mysqli_stmt_execute($studentStmt);
     $student = mysqli_fetch_assoc(mysqli_stmt_get_result($studentStmt));
@@ -70,6 +80,7 @@ if (!$student && !$dataError) {
 
 $studentName = (string) ($student['nama_mahasiswa'] ?? $_SESSION['nama_lengkap'] ?? $_SESSION['username'] ?? 'Mahasiswa');
 $studentNim = (string) ($student['nim'] ?? $_SESSION['nim'] ?? '');
+$studentJurusan = (string) ($student['kode_jurusan'] ?? $_SESSION['kode_jurusan'] ?? '');
 $messages = [
     'sukses' => 'Anda sudah bergabung ke kelas.',
     'gagal' => 'Permintaan gagal. Periksa data lalu coba lagi.',
@@ -100,18 +111,23 @@ function h(string $value): string
     <a class="skip-link" href="#main-content">Lewati ke konten</a>
     <div class="student-shell">
         <aside class="student-sidebar">
-            <a class="student-brand" href="dashboard.php">EduSpace</a>
+            <a class="student-brand" href="dashboard.php">
+                <img src="../assets/images/login/eduspace-logo.svg" alt="" width="30" height="30">
+                <span>EduSpace</span>
+            </a>
             <nav class="student-navigation" aria-label="Navigasi mahasiswa">
                 <a class="navigation-link is-active" href="dashboard.php" aria-current="page">
                     <img src="../assets/images/student/book.svg" alt="" width="26" height="23">
-                    <span>Daftar Kelas</span>
+                    <span>Kelas</span>
                 </a>
             </nav>
             <div class="student-profile">
                 <img class="profile-divider" src="../assets/images/student/sidebar-divider.svg" alt="" width="201" height="1">
                 <span class="profile-label">PORTAL MAHASISWA</span>
                 <strong class="profile-name"><?= h($studentName) ?></strong>
-                <?php if ($studentNim !== ''): ?><span class="profile-role">NIM <?= h($studentNim) ?></span><?php endif; ?>
+                <?php if ($studentNim !== ''): ?>
+                    <span class="profile-role">NIM: <?= h($studentNim) ?><?= $studentJurusan !== '' ? ' • ' . h($studentJurusan) : '' ?></span>
+                <?php endif; ?>
             </div>
             <form class="logout-form" action="../auth/logout.php" method="post">
                 <input type="hidden" name="csrf_token" value="<?= h($logoutToken) ?>">
@@ -120,12 +136,16 @@ function h(string $value): string
         </aside>
 
         <main class="student-main" id="main-content">
-            <div class="student-topbar"></div>
+            <div class="student-topbar">
+                <div class="status-pill" aria-label="Tahun akademik aktif">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span><?= h($activeTermLabel) ?></span>
+                </div>
+            </div>
             <div class="student-content">
                 <header class="page-heading">
-                    <p class="page-kicker">Portal mahasiswa</p>
-                    <h1 id="page-title">Daftar kelas</h1>
-                    <p>Kelas yang Anda ikuti dan mata kuliah yang dapat Anda pilih.</p>
+                    <h1 id="page-title">Daftar Kelas Anda</h1>
+                    <p>Pilih kelas untuk mengakses Silabus (RPS), mengunduh materi, mengumpulkan tugas, dan melihat status presensi.</p>
                 </header>
 
                 <p id="loading-status" class="notice notice-info" role="status" aria-live="polite" hidden></p>
@@ -137,7 +157,7 @@ function h(string $value): string
                 <?php else: ?>
                     <section class="class-section" aria-labelledby="enrolled-title">
                         <div class="section-heading">
-                            <h2 id="enrolled-title">Kelas yang diikuti</h2>
+                            <h2 id="enrolled-title">Kelas yang Diikuti</h2>
                         </div>
                         <?php if ($classes === []): ?>
                             <p class="empty-state">Anda belum mengikuti kelas. Pilih kelas yang tersedia di bawah untuk melihat materi dan tugas.</p>
@@ -145,11 +165,15 @@ function h(string $value): string
                             <div class="class-grid">
                                 <?php foreach ($classes as $class): ?>
                                     <article class="class-card">
-                                        <span class="class-code"><?= h($class['kode_matkul']) ?></span>
-                                        <h3><?= h($class['nama_matkul']) ?></h3>
-                                        <p class="class-name"><?= h($class['nama_kelas']) ?> · <?= (int) $class['sks'] ?> SKS</p>
-                                        <p class="class-instructor">Dosen: <?= h($class['nama_dosen']) ?></p>
-                                        <a class="primary-link" href="gabung_kelas.php?id_kelas=<?= (int) $class['id_kelas'] ?>">Buka kelas</a>
+                                        <div class="class-card-meta">
+                                            <span class="class-code">Bergabung: <?= h($class['tanggal_gabung']) ?></span>
+                                            <span class="class-sks"><?= (int) $class['sks'] ?> SKS</span>
+                                        </div>
+                                        <h3><?= h($class['kode_matkul']) ?> - <?= h($class['nama_matkul']) ?></h3>
+                                        <p class="class-name">Kelas <?= h($class['nama_kelas']) ?></p>
+                                        <hr class="class-divider">
+                                        <p class="class-instructor"><?= h($class['nama_dosen']) ?></p>
+                                        <a class="primary-link" href="gabung_kelas.php?id_kelas=<?= (int) $class['id_kelas'] ?>">Buka Kelas</a>
                                     </article>
                                 <?php endforeach; ?>
                             </div>
@@ -158,7 +182,7 @@ function h(string $value): string
 
                     <section class="class-section available-section" aria-labelledby="available-title">
                         <div class="section-heading">
-                            <h2 id="available-title">Kelas yang tersedia</h2>
+                            <h2 id="available-title">Kelas yang Tersedia</h2>
                         </div>
                         <?php if ($availableClasses === []): ?>
                             <p class="empty-state">Tidak ada kelas lain yang tersedia untuk diikuti.</p>
@@ -166,15 +190,19 @@ function h(string $value): string
                             <div class="class-grid">
                                 <?php foreach ($availableClasses as $class): ?>
                                     <article class="class-card available-card">
-                                        <span class="class-code"><?= h($class['kode_matkul']) ?></span>
-                                        <h3><?= h($class['nama_matkul']) ?></h3>
-                                        <p class="class-name"><?= h($class['nama_kelas']) ?> · <?= (int) $class['sks'] ?> SKS</p>
-                                        <p class="class-instructor">Dosen: <?= h($class['nama_dosen']) ?></p>
+                                        <div class="class-card-meta">
+                                            <span class="class-code"><?= h($class['kode_matkul']) ?></span>
+                                            <span class="class-sks"><?= (int) $class['sks'] ?> SKS</span>
+                                        </div>
+                                        <h3><?= h($class['kode_matkul']) ?> - <?= h($class['nama_matkul']) ?></h3>
+                                        <p class="class-name">Kelas <?= h($class['nama_kelas']) ?></p>
+                                        <hr class="class-divider">
+                                        <p class="class-instructor"><?= h($class['nama_dosen']) ?></p>
                                         <form class="join-form" action="gabung_kelas.php" method="post" data-loading="true">
                                             <input type="hidden" name="csrf_token" value="<?= h($token) ?>">
                                             <input type="hidden" name="action" value="join">
                                             <input type="hidden" name="id_kelas" value="<?= (int) $class['id_kelas'] ?>">
-                                            <button class="primary-button" type="submit">Gabung kelas</button>
+                                            <button class="primary-button" type="submit">Gabung Kelas</button>
                                         </form>
                                     </article>
                                 <?php endforeach; ?>

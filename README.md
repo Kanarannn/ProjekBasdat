@@ -45,11 +45,11 @@
 
 ## Arsitektur & Struktur Database (3NF)
 
-![ERD](screenshots/erd.png)
+![ERD](screenshoots/erd.png)
 
 Perancangan konseptual menggunakan **ERD Notasi Chen** dengan total **14 Entitas** (11 entitas utama dan 3 *associative entity*), hierarki spesialisasi **ISA** pada entitas `USERS` untuk memisahkan profil `DOSEN` dan `MAHASISWA`, serta penerapan kardinalitas eksplisit (**1:1**, **1:N**, dan **M:N**).
 
-![Struktur Database](screenshots/Struktur-Database.png)
+![Struktur Database](screenshoots/DrawDB.jpeg)
 
 ### Daftar Tabel (14 Entitas)
 
@@ -97,7 +97,52 @@ ProjekBasdat/
 │   ├── rps/                   # Penyimpanan file dokumen RPS/Silabus
 │   ├── materi/                # Penyimpanan file modul materi dosen
 │   └── jawaban/               # Penyimpanan file jawaban tugas mahasiswa
-├── screenshots/               # Dokumentasi tangkapan layar aplikasi & ERD
+├── screenshoots/              # Dokumentasi tangkapan layar aplikasi & ERD
 ├── database.sql               # Skrip DDL 14 tabel & data dummy awal
 ├── index.php                  # Halaman landing / login utama
 └── README.md
+```
+
+## Screenshot & Penjelasan Fitur
+
+### 1. Login
+
+![Halaman login EduSpace](screenshoots/01-login.png)
+
+Pengguna masuk sebagai dosen atau mahasiswa melalui halaman login yang sama.
+
+### 2. Registrasi Mahasiswa
+
+![Form registrasi mahasiswa](screenshoots/02-registrasi-mahasiswa.png)
+
+Mahasiswa membuat akun dengan mengisi NIM, nama, email, program studi, dan kata sandi.
+
+### 3. Dashboard Mahasiswa
+
+![Dashboard mahasiswa](screenshoots/03-dashboard-mahasiswa.png)
+
+Mahasiswa melihat kelas yang diikuti dan membuka materi, tugas, serta presensi per pertemuan.
+
+### 4. Materi dan Presensi
+
+![Materi dan presensi mahasiswa](screenshoots/05-materi-presensi.png)
+
+Mahasiswa membuka materi pertemuan dan mengisi status kehadiran.
+
+### 5. Pengumpulan Tugas dan Nilai
+
+![Pengumpulan tugas mahasiswa](screenshoots/06-pengumpulan-tugas.png)
+
+Mahasiswa mengunggah file jawaban, lalu melihat nilai dan catatan evaluasi dari dosen.
+
+### 6. Dashboard Dosen
+
+![Dashboard dosen](screenshoots/07-dashboard-dosen.png)
+
+Dosen melihat daftar kelas yang diampu dan membuka kelas untuk mengelola aktivitas pembelajaran.
+
+### 7. Kelola Pertemuan dan Penilaian
+
+![Kelola kelas dan penilaian](screenshoots/08-kelola-kelas-dan-penilaian.png)
+
+Dosen mengelola pertemuan, RPS, materi, tugas, penilaian, catatan evaluasi, dan rekap presensi mahasiswa.
